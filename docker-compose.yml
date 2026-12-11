@@ -1,0 +1,56 @@
+services:
+  # ---------------------------------------------------------------
+  # MQTT broker：设备上报的第一站
+  # ---------------------------------------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: iot-mqtt
+    ports:
+      - "1883:1883"          # MQTT over TCP
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # Redis：最新值缓存 + 上报去重（不存历史）
+  # ---------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: iot-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # Cassandra：时序数据唯一真相源
+  # 单节点，启动约 60~90 秒，健康检查通过后再连
+  # ---------------------------------------------------------------
+  cassandra:
+    image: cassandra:4.1
+    container_name: iot-cassandra
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: iot-cluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_RACK: rack1
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' > /dev/null 2>&1"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  cassandra-data:

@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: iot-health-demo
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+
+app:
+  cassandra:
+    contact-points: ${CASSANDRA_HOST:localhost}
+    port: ${CASSANDRA_PORT:9042}
+    local-datacenter: datacenter1
+    keyspace: iot
+    init-schema: true
+    # 启动时最多等这么久（docker compose 里 Cassandra 需要 60~90s 才可用）
+    connect-timeout-seconds: 90
+  mqtt:
+    url: ${MQTT_URL:tcp://localhost:1883}
+    client-id: iot-health-ingest
+    subscribe-topic: iot/health/+/report
+    report-topic-template: iot/health/%s/report
+    qos: 1
+    retry-seconds: 5
+  cache:
+    latest-ttl-seconds: 600     # 最新一条读数的缓存时长
+    dedup-ttl-seconds: 3600     # 去重标记保留时长
+
+logging:
+  level:
+    com.example.iothealth: INFO
